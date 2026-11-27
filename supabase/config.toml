@@ -1,0 +1,11 @@
+project_id = "procuremaster"
+
+[auth]
+enable_signup = false
+site_url = "http://127.0.0.1:3000"
+additional_redirect_urls = ["http://127.0.0.1:3000/auth/callback", "http://127.0.0.1:3000/auth/confirm", "http://127.0.0.1:3000/vendor/auth/callback", "http://127.0.0.1:3000/vendor/auth/callback?**"]
+minimum_password_length = 12
+password_requirements = "lower_upper_letters_digits_symbols"
+
+[db.seed]
+enabled = false

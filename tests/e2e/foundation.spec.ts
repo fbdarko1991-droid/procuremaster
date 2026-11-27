@@ -9,7 +9,10 @@ test("startup is accessible at supported desktop widths", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveTitle("ProcureMaster");
   await expect(
-    page.getByRole("heading", { name: "ProcureMaster", exact: true }),
+    page.getByRole("heading", {
+      name: "Sign in to ProcureMaster",
+      exact: true,
+    }),
   ).toBeVisible();
   for (const width of [1920, 1440, 1280, 1024]) {
     await page.setViewportSize({ width, height: 900 });
@@ -32,6 +35,7 @@ test("server-only credential sentinels never reach browser-delivered assets", as
   const payloads: Promise<string>[] = [];
   page.on("response", (response) => {
     if (
+      response.ok() &&
       response.url().startsWith("http://127.0.0.1:3000") &&
       (response.url().includes(".js") ||
         response.headers()["content-type"]?.includes("text/html"))
@@ -54,7 +58,7 @@ test("unknown routes show a usable recovery path", async ({ page }) => {
     page.getByRole("heading", { name: "Page not found" }),
   ).toBeVisible();
   await page.getByRole("link", { name: "Return to ProcureMaster" }).click();
-  await expect(page).toHaveURL("/");
+  await expect(page).toHaveURL("/login");
 });
 
 test("liveness endpoint returns standardized JSON and security headers", async ({

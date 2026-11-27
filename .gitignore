@@ -6,8 +6,11 @@ playwright-report/
 test-results/
 .env*
 !.env.example
+/API Keys.txt
 *.tsbuildinfo
 .vercel/
 .superpowers/
 .pnpm-store/
 *.log
+supabase/.temp/
+supabase/.branches/

@@ -1,0 +1,33 @@
+# Release 6 database implementation
+
+Sources: approved `release-6-proposal.md`, November 22 implementation plan and `decisions.md`; root BackendSchemaDoc Part 6, PRD Module 4/vendor rules, AppFlow journeys 6/19, ImplementationPlan Release 6, TechStack and DesignSystem. No earlier migration was edited.
+
+## Migrations
+
+`202611220000_business_conflicts.sql` changes only explicit application `errcode='40001'` function bodies in public/procurement_private/vendor_private to `PT409`, using `pg_get_functiondef` and CREATE OR REPLACE to preserve attributes, ownership and grants. Real PostgreSQL serialization errors remain unchanged. [Supabase documents this exact infinite retry failure and recommends PT409](https://supabase.com/kb/troubleshooting/high-cpu-and-infinite-transaction-retries-when-using-custom-error-codes-in-rpc-functions-77326b); [PostgREST documents custom PTxyz HTTP statuses](https://docs.postgrest.org/en/stable/references/errors.html). The procurement test helper accepts both SQLSTATEs. Root applied this hotfix separately before the main migration was placed in migrations.
+
+`202611220001_proposals.sql` adds all seven Part 6 domain tables, the proposal-document relationship, immutable document pins, and immutable upload contexts. Organization-scoped composite foreign keys, explicit internal/contact actor columns, indexed parent scopes, RLS with no direct client table grants, private security-definer helpers, and a strict public dispatcher follow the existing architecture. Database-owned permission defaults extend existing and future PM/vendor roles. No Finance/DH grants are added.
+
+## Behavior and security
+
+- One persistent proposal and one private recoverable draft per company/RFP. Initial creation has no public proposal code; first successful submission allocates it. Withdrawn participation cannot create a new active row.
+- The dispatcher derives portal identity from verified session membership. Manager list/get exclude unsubmitted proposals, always return `draft:null`, and project submitted fields rather than private replacements. Private draft/upload events are excluded from manager history. Late attempts are manager-only in DTOs.
+- Completeness reads actual draft title/summary, exact positive numeric pricing and uppercase currency, a validated PROPOSAL-role document version, and at least one validated company compliance document. Checklist records are derived on submission; clients cannot tick them. Empty/partial drafts remain allowed.
+- Explicit submit locks the organization and proposal, checks expected revision, and atomically creates an immutable version, exact proposal/compliance file pins, confirmation metadata, invitation participation, checklist, timeline/activity events and recipient notifications. A duplicate submission UUID returns existing proposal confirmation before deadline/revision checks and never reapplies a payload or adds another version. Submission UUIDs are scoped to the proposal. Business revision conflicts use PT409.
+- Reserve, finalization, draft saves and submit use the current **published package** deadline. An unpublished extension does not reopen editing. Rejections after the deadline append immutable evidence and return the exact `businessError` contract so the transaction commits. Authorization failures still raise 42501. A late first create writes a vendor event without creating a proposal. Cancellation is available after the deadline.
+- Replacement uploads and private edits do not alter manager-visible packages. Historical versions retain original fields, filenames and binary versions. Manager version/access RPCs only admit versions pinned to this proposal. Universal/workspace/compliance RPCs retain restrictive prior parent guards, blocking a bypass to unsubmitted proposal content or finalization.
+- Withdrawal requires a reason, a submitted package and no SELECTED proposal for that RFP, including after deadline. No hard proposal deletion is allowed.
+- Request, response and close are separately version-checked clarification records, with immutable action history and distinct actor attribution. Supporting attachments use MESSAGE_ATTACHMENT/clarification parent IDs; they remain separate from submitted package pins and can be added after deadline while the clarification remains open. Original requests/responses cannot be overwritten by replay.
+- Trusted service-only upload validation retains the existing binary/hash metadata pipeline, adding current uploader membership, parent and permission checks for the new parents. Caller-session finalization rechecks authorization and deadline; no signed read capability is introduced.
+- The prior procurement dispatcher is moved to a private schema and all client/service grants are revoked. Its public wrapper requires a reason and new RFP version for an extended deadline publication and writes immutable before/after deadline audit. All other R4/R5 dispatch contracts pass through unchanged. The R5 publication fixture now supplies the required reason.
+- Existing durable procurement notifications support exactly one internal or external contact recipient. Submissions/responses notify authorized internal readers; requests notify active company contacts with proposal read permission. Vendor feed UI remains outside this release's database work.
+
+## Verification
+
+The temporary PGlite harness at `%TEMP%/procuremaster-sqlcheck/check-r6.mjs` applies identity, document, procurement, vendor, conflict-hotfix and proposal migrations to a clean PostgreSQL engine, then executes rollback-only real-role fixtures. No package dependency was added to the repository.
+
+Verified passing: `proposal_security.sql`, `vendor_security.sql`, `identity_security.sql`, `document_security.sql`, `procurement_security.sql`.
+
+Proposal assertions cover draft creation uniqueness, hidden drafts and unsubmitted replacements, actual completeness gates, first and replacement submission, duplicate/lost confirmation, stale conflicts, immutable history and original file pins, cross-organization denial, disabled and read-only contacts, earlier document RPC denial, version/access isolation, review replay, required extension publication reason and audit, reservation-before/deadline-after finalization, durable late audit, post-deadline clarification text/files, notifications and withdrawal.
+
+PGlite verifies executable PostgreSQL behavior and role grants, not hosted PostgREST transport, true simultaneous connections or binary parser behavior. Hosted migration application, rollback fixtures and browser integration belong to root's final integration verification. No cloud action, secret access, external mail, git operation or prior applied migration edit was performed by this worker.

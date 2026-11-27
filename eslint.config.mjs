@@ -20,7 +20,7 @@ export default defineConfig([
       "src/components/**/*.{ts,tsx}",
       "src/features/**/*.{ts,tsx}",
     ],
-    ignores: ["src/app/api/**"],
+    ignores: ["src/app/api/**", "src/app/**/route.ts"],
     rules: {
       "no-restricted-imports": [
         "error",

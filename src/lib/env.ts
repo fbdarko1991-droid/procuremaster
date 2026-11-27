@@ -10,7 +10,8 @@ const publicEnvironmentSchema = z.object({
 });
 
 type EnvironmentInput = Record<string, unknown>;
-type SecretName = "GOOGLE_GEMINI_API_KEY" | "SUPABASE_SERVICE_ROLE_KEY";
+type SecretName =
+  "GOOGLE_GEMINI_API_KEY" | "SUPABASE_SERVICE_ROLE_KEY" | "CRON_SECRET";
 
 /** Returns only public configuration; validation failures never include supplied values. */
 export function parseEnvironment(input: EnvironmentInput) {
